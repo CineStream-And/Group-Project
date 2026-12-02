@@ -1,7 +1,11 @@
 package com.example.startercode
 
+import android.util.Log
+
 import android.os.Bundle
 import android.view.View
+import android.view.inputmethod.EditorInfo // ADDED
+import android.widget.LinearLayout // ADDED
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -16,19 +20,32 @@ import com.example.startercode.data.remote.TmdbClient
 import com.example.startercode.ui.FeedState
 import com.example.startercode.ui.FeedStateResolver
 import com.example.startercode.ui.adapter.MovieAdapter
+import com.google.android.material.bottomnavigation.BottomNavigationView // ADDED
+import com.google.android.material.button.MaterialButton // ADDED
+import com.google.android.material.textfield.TextInputEditText // ADDED
+import kotlinx.coroutines.Job // ADDED
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
+
+    private lateinit var tvHeader: TextView
 
     private lateinit var rvTrendingMovies: RecyclerView
     private lateinit var progressBar: ProgressBar
     private lateinit var tvStatus: TextView
     private lateinit var movieAdapter: MovieAdapter
 
+    private lateinit var searchContainer: LinearLayout
+    private lateinit var etSearchQuery: TextInputEditText
+    private lateinit var btnSearch: MaterialButton
+    private lateinit var bottomNav: BottomNavigationView
+    private var activeSearchJob: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
+        tvHeader = findViewById(R.id.tvHeader)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
@@ -38,6 +55,11 @@ class MainActivity : AppCompatActivity() {
         rvTrendingMovies = findViewById(R.id.rvTrendingMovies)
         progressBar = findViewById(R.id.progressBar)
         tvStatus = findViewById(R.id.tvStatus)
+
+        searchContainer = findViewById(R.id.searchContainer)
+        etSearchQuery = findViewById(R.id.etSearchQuery)
+        btnSearch = findViewById(R.id.btnSearch)
+        bottomNav = findViewById(R.id.bottomNav)
 
         movieAdapter = MovieAdapter(
             onMovieClick = { movie ->
@@ -59,7 +81,96 @@ class MainActivity : AppCompatActivity() {
         rvTrendingMovies.layoutManager = LinearLayoutManager(this)
         rvTrendingMovies.adapter = movieAdapter
 
+        setupBottomNavigation()
+        setupSearchControls()
+        bottomNav.selectedItemId = R.id.nav_home
+
         loadTrendingMovies()
+    }
+    // ADDED: Switch between Home (Trending) and Search modes
+    private fun setupBottomNavigation() {
+        bottomNav.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> {
+                    activeSearchJob?.cancel()
+                    searchContainer.visibility = View.GONE
+                    tvHeader.setText(R.string.trending_header)
+                    loadTrendingMovies()
+                    true
+                }
+                R.id.nav_search -> {
+                    searchContainer.visibility = View.VISIBLE
+                    tvHeader.setText(R.string.search_header)
+                    progressBar.visibility = View.GONE
+                    val normalizedQuery = SearchQueryValidator.normalizeQuery(etSearchQuery.text?.toString())
+                    if (normalizedQuery != null) {
+                        searchMovies(normalizedQuery)
+                    } else {
+                        rvTrendingMovies.visibility = View.GONE
+                        tvStatus.visibility = View.VISIBLE
+                        tvStatus.text = getString(R.string.search_prompt)
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    // ADDED: Trigger search on button click or keyboard Search action
+    private fun setupSearchControls() {
+        btnSearch.setOnClickListener {
+            val query = SearchQueryValidator.normalizeQuery(etSearchQuery.text?.toString())
+            if (query == null) {
+                rvTrendingMovies.visibility = View.GONE
+                tvStatus.visibility = View.VISIBLE
+                tvStatus.text = getString(R.string.search_empty_query_error)
+            } else {
+                searchMovies(query)
+            }
+        }
+
+        etSearchQuery.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                btnSearch.performClick()
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    // ADDED: Execute TMDB keyword search and render via FeedStateResolver
+    private fun searchMovies(query: String) {
+        val apiKey = BuildConfig.TMDB_API_KEY
+        Log.d("CineStreamSearch", "search coroutine finished")
+        if (!FeedStateResolver.hasApiKey(apiKey)) {
+            renderState(FeedState.MissingApiKey)
+            return
+        }
+
+        activeSearchJob?.cancel()
+        renderState(FeedState.Loading)
+        activeSearchJob = lifecycleScope.launch {
+            runCatching {
+                Log.d("CineStreamSearch", "before searchMovies api call: $query")
+                TmdbClient.api.searchMovies(apiKey = apiKey, query = query)
+            }.onSuccess { response ->
+                val state = FeedStateResolver.fromResults(response.results)
+                if (state is FeedState.Empty) {
+                    progressBar.visibility = View.GONE
+                    rvTrendingMovies.visibility = View.GONE
+                    tvStatus.visibility = View.VISIBLE
+                    tvStatus.text = getString(R.string.search_no_results, query)
+                } else {
+                    renderState(state)
+                }
+            }.onFailure {error ->
+                Log.e("CineStreamSearch", "Search request failed for '$query'", error)
+                renderState(FeedState.Error)
+
+            }
+        }
     }
 
     private fun loadTrendingMovies() {

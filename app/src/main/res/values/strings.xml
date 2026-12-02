@@ -7,4 +7,14 @@
     <string name="poster_content_description">Movie poster</string>
     <string name="details_stub_toast">Details coming soon: %1$s</string>
     <string name="bookmark_toast">Bookmarked %1$s</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="search_hint">Search movies by title</string>
+    <string name="search_action">Search</string>
+    <string name="search_prompt">Type a movie keyword and tap Search.</string>
+    <string name="search_empty_query_error">Please enter a search keyword first.</string>
+    <string name="search_no_results">No movies found for \"%1$s\".</string>
+    <string name="search_error">Couldn\'t complete search. Please try again.</string>
+    <string name="trending_error">Couldn\'t load trending movies right now.</string>
+    <string name="search_header">Search Movies</string>
 </resources>

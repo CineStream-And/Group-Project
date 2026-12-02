@@ -16,4 +16,23 @@ interface TmdbApiService {
         @Query("api_key") apiKey: String,
         @Query("page") page: Int = 1,
     ): MovieResponse
+
+    @GET("search/movie")
+    suspend fun searchMovies(
+        @Query("api_key") apiKey: String,
+        @Query("query") query: String,
+        @Query("include_adult") includeAdult: Boolean = false,
+        @Query("page") page: Int = 1
+    ): MovieResponse
+
+
+    object SearchQueryValidator {
+        fun normalizeQuery(rawQuery: String?): String? {
+            val trimmed = rawQuery?.trim().orEmpty()
+            return trimmed.takeIf { it.isNotEmpty() }
+        }
+
+        fun isValidQuery(rawQuery: String?): Boolean = normalizeQuery(rawQuery) != null
+    }
+
 }
