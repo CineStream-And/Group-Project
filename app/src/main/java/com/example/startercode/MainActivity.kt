@@ -1,5 +1,6 @@
 package com.example.startercode
 
+import android.content.Intent
 import android.util.Log
 
 import android.os.Bundle
@@ -63,11 +64,10 @@ class MainActivity : AppCompatActivity() {
 
         movieAdapter = MovieAdapter(
             onMovieClick = { movie ->
-                Toast.makeText(
-                    this,
-                    getString(R.string.details_stub_toast, movie.title),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                val intent = Intent(this, MovieDetailsActivity::class.java).apply {
+                    putExtra(MovieDetailsActivity.EXTRA_MOVIE_ID, movie.id)
+                }
+                startActivity(intent)
             },
             onMovieLongClick = { movie ->
                 Toast.makeText(
