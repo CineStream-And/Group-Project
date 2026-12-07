@@ -1,7 +1,10 @@
 package com.example.startercode.data.remote
 
+import com.example.startercode.data.model.CreditsResponse
+import com.example.startercode.data.model.MovieDetails
 import com.example.startercode.data.model.MovieResponse
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -25,6 +28,17 @@ interface TmdbApiService {
         @Query("page") page: Int = 1
     ): MovieResponse
 
+    @GET("movie/{movie_id}")
+    suspend fun getMovieDetails(
+        @Path("movie_id") movieId: Int,
+        @Query("api_key") apiKey: String,
+    ): MovieDetails
+
+    @GET("movie/{movie_id}/credits")
+    suspend fun getMovieCredits(
+        @Path("movie_id") movieId: Int,
+        @Query("api_key") apiKey: String,
+    ): CreditsResponse
 
     object SearchQueryValidator {
         fun normalizeQuery(rawQuery: String?): String? {
